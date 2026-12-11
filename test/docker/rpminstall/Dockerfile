@@ -1,9 +1,9 @@
 # original https://hub.docker.com/r/bwits/rundeck-build/
 FROM rdpro-rhel8-util:latest
 RUN dnf -y update
-# Grails 7: Java 17 required (Rundeck 6.0 supports Java 17-25; UBI8 already
+# Grails 8: Java 21+ required (the war is Java 21 bytecode; UBI8 already
 # provides chkconfig/initscripts/openssh/openssl via BaseOS/AppStream, no EPEL needed)
-RUN dnf -y install java-17-openjdk java-17-openjdk-devel initscripts openssh openssl
+RUN dnf -y install java-21-openjdk java-21-openjdk-devel initscripts openssh openssl
 RUN useradd rundeck
 #USER rundeck
 

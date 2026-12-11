@@ -1,11 +1,11 @@
 FROM ubuntu:22.04
 
-# Grails 7: Install Java 17 for Rundeck runtime (Rundeck 6.0 supports Java 17-25).
+# Grails 8: Install Java 21 for Rundeck runtime (the war is Java 21 bytecode).
 # Switched from the external rundeck/ubuntu-base:latest image (stuck on Ubuntu
 # 20.04.3, with an unresolved TODO to rebuild it for 22.04) to the stock public
 # ubuntu:22.04 image, matching the documented minimum supported version.
 RUN apt-get update && \
-    apt-get install -y openjdk-17-jre-headless && \
+    apt-get install -y openjdk-21-jre-headless && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
