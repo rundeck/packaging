@@ -11,9 +11,10 @@ import org.redline_rpm.header.Flags
 
 class PackageTask extends DefaultTask {
 
-    // Grails 7 requires Java 17+; system requirements say 17-25 are supported.
+    // The war is compiled to Java 21 bytecode (Grails 8), so 21 is the floor.
+    // Keep in sync with RUNDECK_MIN_JAVA in the rpm/deb preinst scripts.
     // Newest-first: see addDebJavaRequirement() for why order matters there.
-    static final List<Integer> SUPPORTED_JAVA_MAJOR_VERSIONS = [25, 21, 17]
+    static final List<Integer> SUPPORTED_JAVA_MAJOR_VERSIONS = [25, 21]
 
     /**
      * RPM's classic dependency model is AND-only - there's no per-Dependency
@@ -42,10 +43,16 @@ class PackageTask extends DefaultTask {
      * whichever is already installed, so oldest-first can pull in an
      * unneeded older JDK alongside a newer one that's already present
      * (harmless - both coexist and install still succeeds - but wasteful).
+     *
+     * Declared as Pre-Depends, not Depends: the preinst checks the Java
+     * version, and it runs at unpack time. Depends only guarantees the JDK
+     * is configured before postinst, so on an upgrade from a Java 17 host
+     * the preinst still sees 17 and aborts. Pre-Depends makes dpkg
+     * configure the JDK before unpacking rundeck.
      */
     static void addDebJavaRequirement(delegate, List<Integer> majorVersions = SUPPORTED_JAVA_MAJOR_VERSIONS) {
         def names = majorVersions.collectMany { v -> ["java${v}-runtime-headless", "java${v}-runtime"] }
-        def dep = delegate.requires(names[0])
+        def dep = delegate.preDepends(names[0])
         names.drop(1).each { dep = dep.or(it) }
     }
 
@@ -149,7 +156,7 @@ class PackageTask extends DefaultTask {
                 user 'rundeck'
                 permissionGroup 'rundeck'
                 fileType CONFIG | NOREPLACE
-                fileMode 0640
+                filePermissions { unix(0640) }
             }
 
             from("artifacts") {
@@ -223,6 +230,7 @@ class PackageTask extends DefaultTask {
             processDir(file, '/etc/rundeck')
 
             // Install scripts
+            preInstall project.file("$libDir/deb/scripts/preinst")
             postInstall project.file("$libDir/deb/scripts/postinst")
             if (packageName =~ /enterprise/) {
                 replaces('rundeckpro-cluster', '3.0.9', Flags.LESS | Flags.EQUAL)
@@ -275,7 +283,7 @@ class PackageTask extends DefaultTask {
                 into "/etc/rc.d/init.d"
                 user = "root"
                 permissionGroup = "root"
-                fileMode 0755
+                filePermissions { unix(0755) }
             }
 
             from("$libDir/rpm/etc/rundeck") {
@@ -283,7 +291,7 @@ class PackageTask extends DefaultTask {
                 user 'rundeck'
                 permissionGroup 'rundeck'
                 fileType CONFIG | NOREPLACE
-                fileMode 0640
+                filePermissions { unix(0640) }
             }
         }
 
